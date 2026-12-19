@@ -1,0 +1,41 @@
+<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Radar PT · Cibersegurança</title><link rel="manifest" href="app.webmanifest"><link rel="icon" href="icon.svg">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:970px;padding:24px 5%;background:#081620;color:#f2f7ff;font:16px/1.5 system-ui}header,nav,footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{font-weight:800;letter-spacing:2px}small,#status,footer{color:#a7bdcb;font-size:13px}h1{font-size:clamp(32px,6vw,52px);letter-spacing:-.05em;margin:36px 0 0}button,input,select{font:inherit;font-size:15px;border:1px solid #304554;background:#102533;color:white;border-radius:10px;padding:10px;cursor:pointer}input{flex:1;min-width:160px}nav{margin:18px 0}button[aria-pressed=true],button:hover{background:#62f3c1;color:#092630}article{padding:21px 0;border-top:1px solid #29404e;overflow-wrap:anywhere}article button{float:right;margin-left:10px}h2{font-size:19px;font-weight:600;margin:8px 0}a,b{color:#62f3c1;text-decoration:none}a:hover{text-decoration:underline}strong{color:#ffac88}footer{margin:30px 0}
+</style>
+<header><img width="40" src="icon.svg"> RADAR <b>PT</b></header>
+<h1>Radar de cibersegurança</h1><div id="status">A carregar…</div>
+<nav id="tabs"></nav><nav><input id="q" type="search" placeholder="Pesquisar produto, fabricante ou CVE" aria-label="Pesquisar"><select id="level" aria-label="Gravidade"><option value="0">Todos os níveis</option><option value="9">Crítica ≥ 9</option><option value="7">Alta ou crítica ≥ 7</option><option value="4">Média ou superior ≥ 4</option></select></nav>
+<p id="count"></p><main></main><button id="more" hidden>Mostrar mais</button>
+<footer>Os favoritos ficam neste navegador. Os títulos mantêm o idioma original. As datas da CISA indicam a entrada no catálogo de exploração conhecida.</footer>
+<script>
+const $=s=>document.querySelector(s),el=(p,t,v)=>{let n=document.createElement(t);n.textContent=v;p.append(n);return n}
+let rows=[],mode=0,limit=25,saved=JSON.parse(localStorage.getItem('radarPT')||'{}')
+const labels=['Notícias','Vulnerabilidades','Exploração conhecida','Favoritos']
+labels.forEach((v,i)=>el($('#tabs'),'button',v).onclick=()=>{mode=i;$('#level').value='0';reset()})
+function reset(){limit=25;draw()}
+function draw(){
+Array.from($('#tabs').children).forEach((b,i)=>b.setAttribute('aria-pressed',mode===i))
+let data=(mode===3?Object.values(saved):rows).filter(r=>{
+let c=r.id.startsWith('CVE-')
+return [!c,c,r.kev,true][mode]&&(r.score||0)>=Number($('#level').value)&&(r.title+' '+Object.keys(r.links).join(' ')).toLowerCase().includes($('#q').value.trim().toLowerCase())})
+$('#count').textContent=data.length+' resultados'+(mode===3?' · Neste dispositivo':'')
+let m=$('main');m.replaceChildren()
+for(let r of data.slice(0,limit)){
+let a=el(m,'article',''),b=el(a,'button',saved[r.id]?'★ Guardado':'☆ Guardar')
+b.onclick=()=>{if(saved[r.id])delete saved[r.id];else saved[r.id]=r;localStorage.setItem('radarPT',JSON.stringify(saved));draw()}
+el(a,'small',r.date.split('-').reverse().join('/')+'  ')
+if(r.kev)el(a,'strong','Exploração conhecida · ')
+if(r.score!=null)el(a,'strong','CVSS '+r.score)
+el(a,'h2',r.title)
+for(let [s,u] of Object.entries(r.links))if(u.startsWith('https://')){
+let l=el(a,'a',s+' ↗  ');l.href=u;l.target='_blank';l.rel='noopener noreferrer'}
+}
+$('#more').hidden=data.length<=limit
+}
+$('#more').onclick=()=>{limit+=25;draw()};$('#q').oninput=$('#level').onchange=reset
+async function refresh(){try{
+let d=await (await fetch('feed.json',{cache:'no-store'})).json();rows=d.items
+$('#status').textContent='Última recolha · '+new Date(d.time).toLocaleString('pt-PT')+(d.failed.length?' · Sem dados de '+d.failed.join(', '):'')
+}catch{$('#status').textContent='Não foi possível atualizar. Tenta novamente mais tarde.'}draw()}
+refresh();setInterval(refresh,300000)
+</script></html>
